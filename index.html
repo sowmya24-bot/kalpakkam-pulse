@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0f766e" />
+  <title>Kalpakkam Services Directory</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icon.png" />
+  <script src="https://jsdelivr.net"></script>
+  <style>
+    :root { --primary: #0f766e; --bg: #f8fafc; --card: #ffffff; --text: #1e293b; }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding-bottom: 80px; }
+    header { background: var(--primary); color: white; padding: 16px; position: sticky; top: 0; z-index: 10; }
+    header h1 { margin: 0 0 12px; font-size: 1.25rem; }
+    .controls { display: flex; gap: 8px; flex-wrap: wrap; }
+    input, select { padding: 10px; border-radius: 8px; border: none; font-size: 0.95rem; }
+    input { flex: 1; min-width: 180px; }
+    main { padding: 16px; max-width: 600px; margin: 0 auto; }
+    .card { background: var(--card); border-radius: 12px; padding: 14px; margin-bottom: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+    .card-top { display: flex; justify-content: space-between; align-items: start; }
+    .name { font-weight: 700; font-size: 1.05rem; margin: 0; }
+    .meta { font-size: 0.85rem; color: #64748b; margin: 4px 0 8px; }
+    .badge { background: #dcfce7; color: #166534; font-size: 0.75rem; font-weight: 600; padding: 3px 8px; border-radius: 99px; }
+    .actions { display: flex; gap: 8px; margin-top: 10px; }
+    .btn { flex: 1; text-align: center; padding: 8px; border-radius: 8px; text-decoration: none; font-weight: 600; font-size: 0.9rem; }
+    .btn-call { background: #e0f2fe; color: #0369a1; }
+    .btn-wa { background: #dcfce7; color: #15803d; }
+    .fab { position: fixed; bottom: 20px; right: 20px; background: var(--primary); color: white; border: none; padding: 14px 20px; border-radius: 99px; font-weight: 700; box-shadow: 0 4px 12px rgba(0,0,0,0.2); cursor: pointer; }
+    dialog { border: none; border-radius: 12px; padding: 20px; width: 90%; max-width: 400px; }
+    dialog form { display: flex; flex-direction: column; gap: 10px; }
+    dialog input, dialog select { border: 1px solid #cbd5e1; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Kalpakkam Local Directory</h1>
+    <div class="controls">
+      <input type="text" id="search" placeholder="Search plumber, AC, auto..." />
+      <select id="areaFilter">
+        <option value="ALL">All Areas</option>
+        <option value="Pudupattinam">Pudupattinam</option>
+        <option value="Township">Township</option>
+        <option value="Anupuram">Anupuram</option>
+        <option value="Sadras">Sadras</option>
+      </select>
+    </div>
+  </header>
+
+  <main id="list">Loading directory...</main>
+
+  <button class="fab" onclick="document.getElementById('modal').showModal()">+ Suggest Contact</button>
+
+  <dialog id="modal">
+    <form id="suggestForm">
+      <h3 style="margin:0">Suggest a Local Contact</h3>
+      <input type="text" id="sName" placeholder="Name or Shop Name" required />
+      <input type="text" id="sCat" placeholder="Category (e.g., Plumber, Electrician)" required />
+      <input type="tel" id="sPhone" placeholder="10-digit Phone Number" required />
+      <select id="sArea">
+        <option value="Pudupattinam">Pudupattinam</option>
+        <option value="Township">Township</option>
+        <option value="Anupuram">Anupuram</option>
+        <option value="Sadras">Sadras</option>
+      </select>
+      <label style="font-size:0.9rem"><input type="checkbox" id="sGate" /> Has Township / Anupuram Gate Pass</label>
+      <div style="display:flex; gap:8px; margin-top:8px;">
+        <button type="button" onclick="document.getElementById('modal').close()" style="flex:1; padding:10px;">Cancel</button>
+        <button type="submit" style="flex:1; padding:10px; background:#0f766e; color:white; border:none; border-radius:6px;">Submit</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script>
+    const SUPABASE_URL = 'https://ikwlyjhxjoqztfxckxxn.supabase.co';
+    const SUPABASE_KEY = 'YOUR_SUPABASE_PUBLISHABLE_KEY'; // Paste your anon/publishable key here
+    const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    let allContacts = [];
+
+    async function loadContacts() {
+      const { data, error } = await db.from('services').select('*').eq('is_approved', true).order('name');
+      if (error) {
+        document.getElementById('list').innerText = 'Error loading contacts. Check your Supabase key.';
+        return;
+      }
+      allContacts = data || [];
+      render();
+    }
+
+    function render() {
+      const q = document.getElementById('search').value.toLowerCase();
+      const area = document.getElementById('areaFilter').value;
+      const filtered = allContacts.filter(c => {
+        const matchText = (c.name + ' ' + c.category).toLowerCase().includes(q);
+        const matchArea = area === 'ALL' || (c.area && c.area.includes(area));
+        return matchText && matchArea;
+      });
+
+      const list = document.getElementById('list');
+      if (!filtered.length) {
+        list.innerHTML = '<p style="text-align:center;color:#64748b;">No matching contacts found.</p>';
+        return;
+      }
+
+      list.innerHTML = filtered.map(c => `
+        <div class="card">
+          <div class="card-top">
+            <div>
+              <p class="name">${c.name}</p>
+              <p class="meta">${c.category} • ${c.area || 'Kalpakkam'}</p>
+            </div>
+            ${c.has_gate_pass ? '<span class="badge">Gate Pass ✓</span>' : ''}
+          </div>
+          <div class="actions">
+            <a class="btn btn-call" href="tel:${c.phone}">📞 Call</a>
+            <a class="btn btn-wa" href="https://wa.me{c.phone.replace(/\D/g,'').slice(-10)}" target="_blank">💬 WhatsApp</a>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    document.getElementById('search').addEventListener('input', render);
+    document.getElementById('areaFilter').addEventListener('change', render);
+
+    document.getElementById('suggestForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const payload = {
+        name: document.getElementById('sName').value,
+        category: document.getElementById('sCat').value,
+        phone: document.getElementById('sPhone').value,
+        area: document.getElementById('sArea').value,
+        has_gate_pass: document.getElementById('sGate').checked,
+        is_approved: false
+      };
+      await db.from('services').insert([payload]);
+      alert('Thank you! Your contact will appear once verified.');
+      e.target.reset();
+      document.getElementById('modal').close();
+    });
+
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('sw.js');
+    }
+
+    loadContacts();
+  </script>
+</body>
+</html>
