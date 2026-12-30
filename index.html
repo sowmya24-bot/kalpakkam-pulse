@@ -72,7 +72,7 @@
   </dialog>
 
   <script>
-    const SUPABASE_URL = 'https://supabase.co';
+    const SUPABASE_URL = 'https://' + 'ikwlyjhxjoqztfxckxxn' + '.supabase.co';
     const SUPABASE_KEY = 'sb_publishable_a2D6MgJHdYAvqxig1QRFWQ_HZYbtxpT';
     const HEADERS = {
       'apikey': SUPABASE_KEY,
@@ -109,6 +109,7 @@
 
       list.innerHTML = filtered.map(c => {
         const cleanNum = String(c.phone || '').replace(/\D/g, '').slice(-10);
+        const waLink = 'https://' + 'wa.me/91' + cleanNum;
         return `
         <div class="card">
           <div class="card-top">
@@ -120,7 +121,7 @@
           </div>
           <div class="actions">
             <a class="btn btn-call" href="tel:${cleanNum}">📞 Call</a>
-            <a class="btn btn-wa" href="https://wa.me{cleanNum}" target="_blank">💬 WhatsApp</a>
+            <a class="btn btn-wa" href="${waLink}" target="_blank">💬 WhatsApp</a>
           </div>
         </div>
       `}).join('');
