@@ -4,10 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#0f766e" />
-  <title>Kalpakkam Services Directory</title>
+  <title>Kalpakkam Pulse</title>
   <link rel="manifest" href="manifest.json" />
   <link rel="apple-touch-icon" href="icon.png" />
-  <script src="https://jsdelivr.net"></script>
   <style>
     :root { --primary: #0f766e; --bg: #f8fafc; --card: #ffffff; --text: #1e293b; }
     * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
@@ -35,7 +34,7 @@
 </head>
 <body>
   <header>
-    <h1>Kalpakkam Local Directory</h1>
+    <h1>Kalpakkam Pulse</h1>
     <div class="controls">
       <input type="text" id="search" placeholder="Search plumber, AC, auto..." />
       <select id="areaFilter">
@@ -74,19 +73,24 @@
 
   <script>
     const SUPABASE_URL = 'https://ikwlyjhxjoqztfxckxxn.supabase.co';
-    const SUPABASE_KEY = 'YOUR_SUPABASE_PUBLISHABLE_KEY'; // Paste your anon/publishable key here
-    const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    const SUPABASE_KEY = 'sb_publishable_a2D6MgJHdYAvqxig1QRFWQ_HZYbtxpT';
+    const HEADERS = {
+      'apikey': SUPABASE_KEY,
+      'Authorization': 'Bearer ' + SUPABASE_KEY,
+      'Content-Type': 'application/json'
+    };
 
     let allContacts = [];
 
     async function loadContacts() {
-      const { data, error } = await db.from('services').select('*').eq('is_approved', true).order('name');
-      if (error) {
-        document.getElementById('list').innerText = 'Error loading contacts. Check your Supabase key.';
-        return;
+      try {
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/services?select=*&is_approved=eq.true&order=name.asc`, { headers: HEADERS });
+        if (!res.ok) throw new Error('Status ' + res.status);
+        allContacts = await res.json();
+        render();
+      } catch (err) {
+        document.getElementById('list').innerText = 'Error loading contacts: ' + err.message;
       }
-      allContacts = data || [];
-      render();
     }
 
     function render() {
@@ -94,7 +98,7 @@
       const area = document.getElementById('areaFilter').value;
       const filtered = allContacts.filter(c => {
         const matchText = (c.name + ' ' + c.category).toLowerCase().includes(q);
-        const matchArea = area === 'ALL' || (c.area && c.area.includes(area));
+        const matchArea = area === 'ALL' || (c.area && c.area.toLowerCase().includes(area.toLowerCase()));
         return matchText && matchArea;
       });
 
@@ -104,7 +108,9 @@
         return;
       }
 
-      list.innerHTML = filtered.map(c => `
+      list.innerHTML = filtered.map(c => {
+        const cleanNum = String(c.phone || '').replace(/\D/g, '').slice(-10);
+        return `
         <div class="card">
           <div class="card-top">
             <div>
@@ -114,11 +120,11 @@
             ${c.has_gate_pass ? '<span class="badge">Gate Pass ✓</span>' : ''}
           </div>
           <div class="actions">
-            <a class="btn btn-call" href="tel:${c.phone}">📞 Call</a>
-            <a class="btn btn-wa" href="https://wa.me{c.phone.replace(/\D/g,'').slice(-10)}" target="_blank">💬 WhatsApp</a>
+            <a class="btn btn-call" href="tel:${cleanNum}">📞 Call</a>
+            <a class="btn btn-wa" href="https://wa.me{cleanNum}" target="_blank">💬 WhatsApp</a>
           </div>
         </div>
-      `).join('');
+      `}).join('');
     }
 
     document.getElementById('search').addEventListener('input', render);
@@ -134,7 +140,15 @@
         has_gate_pass: document.getElementById('sGate').checked,
         is_approved: false
       };
-      await db.from('services').insert([payload]);
+      const res = await fetch(`${SUPABASE_URL}/rest/v1/services`, {
+        method: 'POST',
+        headers: HEADERS,
+        body: JSON.stringify(payload)
+      });
+      if (!res.ok) {
+        alert('Error submitting contact. Try again.');
+        return;
+      }
       alert('Thank you! Your contact will appear once verified.');
       e.target.reset();
       document.getElementById('modal').close();
